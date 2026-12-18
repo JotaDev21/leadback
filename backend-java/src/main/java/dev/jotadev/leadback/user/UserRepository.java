@@ -1,0 +1,19 @@
+package dev.jotadev.leadback.user;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface UserRepository extends JpaRepository<User, UUID> {
+
+    @Query("select u from User u where lower(u.email) = lower(:email)")
+    Optional<User> findByEmail(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    Optional<User> findByIdAndCompanyId(UUID id, UUID companyId);
+
+    List<User> findAllByCompanyIdOrderByNameAsc(UUID companyId);
+}

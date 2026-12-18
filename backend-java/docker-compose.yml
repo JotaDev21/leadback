@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-leadback}
+      POSTGRES_USER: ${POSTGRES_USER:-leadback}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Porta do banco fica só na rede interna. Descomente para abrir no host:
+    # ports:
+    #   - "5432:5432"
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-leadback}
+      DB_USER: ${POSTGRES_USER:-leadback}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-simulated}
+      FOLLOWUP_WORKER_INTERVAL: ${FOLLOWUP_WORKER_INTERVAL:-PT1M}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  pgdata:

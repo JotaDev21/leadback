@@ -1,0 +1,16 @@
+# Só para testes. O banco vem do Testcontainers (@ServiceConnection); este segredo não é usado fora daqui.
+spring:
+  datasource:
+    password: definido-pelo-testcontainers
+leadback:
+  security:
+    jwt:
+      secret: segredo-de-teste-apenas-para-a-suite-de-integracao
+      expiration: 15m
+  followups:
+    dispatcher:
+      # Os testes chamam o FollowupDispatcher direto, com horário controlado.
+      enabled: false
+logging:
+  level:
+    http.access: WARN
