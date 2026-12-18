@@ -9,7 +9,7 @@ O repositório tem duas partes do mesmo produto:
 | Painel | raiz | Next.js, TypeScript, Supabase | A cara do produto: telas, demo pública e cadastro com Supabase. |
 | Backend corporativo | [`backend-java/`](backend-java/README.md) | Java 21, Spring Boot 3, PostgreSQL | A mesma lógica no servidor, para um cliente que exige backend próprio: regras em transação, worker que envia os follow-ups, testes contra Postgres real. |
 
-Os dois usam o mesmo modelo de dados (empresas, contatos, conversas, oportunidades e follow-ups) e as mesmas regras de classificação e de cancelamento por resposta. O painel não depende do backend Java: a demo e o deploy continuam funcionando sozinhos.
+Os dois usam o mesmo modelo de dados (empresas, contatos, conversas, oportunidades e follow-ups) e as mesmas regras de classificação e de cancelamento por resposta. O painel não depende do backend Java: a demo e o deploy funcionam sozinhos. Com uma variável de ambiente, ele passa a usar a API (veja [Painel ligado na API Java](#painel-ligado-na-api-java)).
 
 [Abrir a demonstração no navegador](https://jotadev21.github.io/demos/leadback/)
 
@@ -55,7 +55,7 @@ Os testes cobrem os dados de demonstração, a classificação e as regras de fo
 | `components/` | Telas em React, componentes de interface e estado da aplicação. |
 | `lib/` | Tipos TypeScript, dados fictícios, regras de classificação e agendamento, e interface do provedor de WhatsApp. |
 | `supabase/migrations/` | Esquema PostgreSQL, políticas de acesso por empresa e gatilho para cancelar retornos após uma resposta. |
-| `tests/` | Testes de domínio e roteiro de navegação da demo. |
+| `tests/` | Testes de domínio e do cliente da API, e roteiros de navegação da demo e do painel ligado na API. |
 | `backend-java/` | Backend em Java 21/Spring Boot com Dockerfile, docker-compose, testes e README próprios. |
 
 ## Rode o backend Java
@@ -69,6 +69,25 @@ docker compose up --build
 ```
 
 A API sobe em `http://localhost:8080`, com Swagger em `/swagger-ui.html`. Os testes rodam com `./mvnw verify` (os de integração precisam do Docker para o Testcontainers). Variáveis, endpoints e decisões estão no [README do backend](backend-java/README.md).
+
+## Painel ligado na API Java
+
+Com a API no ar, crie um `.env.local` na raiz com o endereço dela e reinicie o painel:
+
+```sh
+echo "NEXT_PUBLIC_API_URL=http://localhost:8080" > .env.local
+npm run dev
+```
+
+Crie uma conta em `/login/`. O onboarding pode carregar oito conversas fictícias para a conta não começar vazia, e **Novo contato**, em Oportunidades, cadastra e analisa uma conversa. Login, contatos, mensagens, análise, follow-ups, regras e dados da empresa vão para o Postgres pela API. O envio de WhatsApp é simulado.
+
+O painel guarda o token no `sessionStorage`: fechar a aba encerra a sessão, e o token vence em 60 minutos. Se o painel rodar em outro endereço, inclua-o em `CORS_ALLOWED_ORIGINS` no `.env` da API. Sem `NEXT_PUBLIC_API_URL`, nada muda na demo.
+
+O roteiro desse modo no navegador (Microsoft Edge), com painel e API no ar:
+
+```sh
+node tests/browser-api.cjs
+```
 
 ## Ambiente de teste com Supabase
 
