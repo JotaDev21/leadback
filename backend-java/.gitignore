@@ -1,0 +1,35 @@
+# Build
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Segredos locais
+.env
+*.env.local
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.settings/
+.project
+.classpath
+
+# Ferramentas de agente/IA (não versionar)
+CLAUDE.md
+.claude/
+.cursor/
+.cursorrules
+AGENTS.md
+.aider*
+.copilot/
+.windsurf/
+.continue/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/

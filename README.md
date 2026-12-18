@@ -1,8 +1,23 @@
 # LeadBack CRM
 
-Protótipo de um painel comercial para acompanhar conversas e organizar retornos. A demo permite percorrer o fluxo de uma oportunidade, desde a leitura da conversa até o registro de uma recuperação.
+Painel comercial para recuperar vendas perdidas em conversas de WhatsApp: mostra quem pediu orçamento e sumiu, quem ficou sem resposta e quem estava perto de fechar, sugere o texto do retorno, agenda os follow-ups e cancela os pendentes quando o cliente responde.
+
+O repositório tem duas partes do mesmo produto:
+
+| Parte | Pasta | Stack | Papel |
+| --- | --- | --- | --- |
+| Painel | raiz | Next.js, TypeScript, Supabase | A cara do produto: telas, demo pública e cadastro com Supabase. |
+| Backend corporativo | [`backend-java/`](backend-java/README.md) | Java 21, Spring Boot 3, PostgreSQL | A mesma lógica no servidor, para um cliente que exige backend próprio: regras em transação, worker que envia os follow-ups, testes contra Postgres real. |
+
+Os dois usam o mesmo modelo de dados (empresas, contatos, conversas, oportunidades e follow-ups) e as mesmas regras de classificação e de cancelamento por resposta. O painel não depende do backend Java: a demo e o deploy continuam funcionando sozinhos.
 
 [Abrir a demonstração no navegador](https://jotadev21.github.io/demos/leadback/)
+
+## Por que existem os dois
+
+O painel nasceu em Next.js + Supabase para validar o produto rápido: parte das regras roda no navegador, parte em triggers e políticas do Postgres. Funciona para demo e para um piloto, mas deixa coisas de fora, como o envio automático dos follow-ups agendados.
+
+O backend em `backend-java/` é a versão que eu colocaria atrás do painel num cliente maior: as regras ficam no servidor, enviar uma mensagem é uma transação só, o worker envia os follow-ups vencidos e confere de novo se o cliente respondeu, e cada regra tem teste. Os detalhes estão no [README do backend](backend-java/README.md).
 
 ## Como testar a demo
 
@@ -14,7 +29,7 @@ Protótipo de um painel comercial para acompanhar conversas e organizar retornos
 
 Os contatos e as conversas são fictícios. A demo guarda as mudanças em memória. A conexão com WhatsApp e os envios são simulados. A sugestão de texto e a classificação seguem regras locais, sem chamadas a um modelo de IA. O modo de demonstração oferece uma ferramenta de leitura WebMCP em navegadores compatíveis para listar as oportunidades fictícias.
 
-## Rode localmente
+## Rode o painel localmente
 
 Com Node.js 22 ou superior e npm, execute os comandos na raiz do projeto.
 
@@ -41,9 +56,22 @@ Os testes cobrem os dados de demonstração, a classificação e as regras de fo
 | `lib/` | Tipos TypeScript, dados fictícios, regras de classificação e agendamento, e interface do provedor de WhatsApp. |
 | `supabase/migrations/` | Esquema PostgreSQL, políticas de acesso por empresa e gatilho para cancelar retornos após uma resposta. |
 | `tests/` | Testes de domínio e roteiro de navegação da demo. |
+| `backend-java/` | Backend em Java 21/Spring Boot com Dockerfile, docker-compose, testes e README próprios. |
+
+## Rode o backend Java
+
+Com Docker, dentro de `backend-java/`:
+
+```sh
+cd backend-java
+cp .env.example .env    # troque POSTGRES_PASSWORD e JWT_SECRET
+docker compose up --build
+```
+
+A API sobe em `http://localhost:8080`, com Swagger em `/swagger-ui.html`. Os testes rodam com `./mvnw verify` (os de integração precisam do Docker para o Testcontainers). Variáveis, endpoints e decisões estão no [README do backend](backend-java/README.md).
 
 ## Ambiente de teste com Supabase
 
 Para explorar cadastro, login e persistência, crie um projeto de teste no Supabase e aplique `supabase/migrations/001_initial.sql` em um banco vazio. Configure as URLs autorizadas e a confirmação de e-mail no Supabase Auth. Copie `.env.example` para `.env.local`, informe a URL do projeto e a chave pública `anon`, depois reinicie o aplicativo. Mantenha chaves privilegiadas fora do frontend. O cadastro cria uma empresa com dados inicialmente vazios.
 
-O projeto inclui a estrutura para isolar dados por empresa. A configuração do banco e as políticas de acesso precisam ser validadas com contas de empresas diferentes antes de receber dados reais. A integração com WhatsApp Business, o processamento automático de envios e a cobrança permanecem pendentes.
+O projeto inclui a estrutura para isolar dados por empresa. A configuração do banco e as políticas de acesso precisam ser validadas com contas de empresas diferentes antes de receber dados reais. No painel, a integração com WhatsApp Business, o processamento automático de envios e a cobrança permanecem pendentes. O backend Java já faz o processamento automático dos envios, com o provedor de WhatsApp ainda simulado.
