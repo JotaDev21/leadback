@@ -126,8 +126,13 @@ public class OpportunityService {
         for (int i = 0; i < days; i++) {
             Instant from = start.plus(Duration.ofDays(i));
             Instant to = from.plus(Duration.ofDays(1));
+            // A última janela vai até o fim: o banco arredonda para microssegundos e o recovered_at de
+            // "agora mesmo" pode cair uma fração depois do now, sumindo do dia mas não do total.
+            boolean last = i == days - 1;
             List<Opportunity> inDay = recovered.stream()
-                    .filter(o -> !o.getRecoveredAt().isBefore(from) && o.getRecoveredAt().isBefore(to)).toList();
+                    .filter(o -> !o.getRecoveredAt().isBefore(from)
+                            && (last || o.getRecoveredAt().isBefore(to)))
+                    .toList();
             daily.add(new RecoveredSummaryResponse.Day(from, inDay.size(), sum(inDay)));
         }
         return new RecoveredSummaryResponse(days, recovered.size(), sum(recovered), daily);

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.jotadev.leadback.support.IntegrationTest;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,8 @@ class OpportunityIT extends IntegrationTest {
 
     @Test
     void recuperarEntraNoValorRecuperadoEEhFinal() {
+        // 900ns: o Postgres arredonda o recovered_at para depois do relógio. Ainda conta no último dia.
+        clock.set(Instant.now().truncatedTo(ChronoUnit.SECONDS).plusNanos(900));
         Session owner = register("Estúdio");
         call(owner, HttpMethod.PUT, "/api/company", Map.of("name", "Estúdio", "business_start", "09:00",
                 "business_end", "18:00", "average_ticket", 1500, "agent_count", 1));
