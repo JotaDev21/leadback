@@ -48,7 +48,6 @@ import {
   money,
   relative,
 } from "@/lib/types";
-import { mockIntelligence } from "@/lib/classifier";
 import { supabase } from "@/lib/supabase";
 const nav = [
   ["dashboard", "Visão geral", LayoutDashboard],
@@ -110,10 +109,10 @@ export function Workspace({ section }: { section: string }) {
       !app.demo &&
       !app.user &&
       section !== "login" &&
-      section !== "onboarding"
+      (section !== "onboarding" || app.connected)
     )
       router.replace("/login/");
-  }, [app.ready, app.demo, app.user, section, router]);
+  }, [app.ready, app.demo, app.connected, app.user, section, router]);
   useEffect(() => {
     type MC = {
       registerTool: (tool: unknown, options: unknown) => Promise<void> | void;
@@ -153,10 +152,12 @@ export function Workspace({ section }: { section: string }) {
     return () => controller.abort();
   }, [app.data, app.demo]);
   if (section === "login") return <Auth />;
-  if (section === "onboarding") return <Onboarding />;
+  if (section === "onboarding" && (!app.connected || (app.ready && app.user)))
+    return <Onboarding />;
   if (!app.ready || (!app.demo && !app.user))
     return <div className="loading">Carregando seu espaço de trabalho…</div>;
   const active = app.data.opportunities.filter((o) => o.status === "open");
+  const person = app.account?.name ?? "Ana Martins";
   return (
     <div className="app-shell">
       <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
@@ -206,7 +207,11 @@ export function Workspace({ section }: { section: string }) {
                   ? app.data.company.whatsapp_connected
                     ? "Conexão demonstrativa"
                     : "Desconectado"
-                  : "Integração pendente"}
+                  : !app.connected
+                    ? "Integração pendente"
+                    : app.data.company.whatsapp_connected
+                      ? "Envio simulado"
+                      : "Desconectado"}
               </small>
             </div>
             <span
@@ -226,9 +231,9 @@ export function Workspace({ section }: { section: string }) {
             <ArrowUpRight size={15} />
           </button>
           <div className="profile">
-            <Avatar name="Ana Martins" />
+            <Avatar name={person} />
             <div>
-              <strong>{app.user?.split("@")[0] ?? "Ana Martins"}</strong>
+              <strong>{app.account?.name ?? app.user?.split("@")[0] ?? "Ana Martins"}</strong>
               <small>
                 {app.demo ? "Workspace de demonstração" : "Minha conta"}
               </small>
@@ -281,7 +286,7 @@ export function Workspace({ section }: { section: string }) {
               <i />
             </button>
             <span className="top-divider" />
-            <Avatar name="Ana Martins" />
+            <Avatar name={person} />
           </div>
           {notifications && (
             <div className="notification-pop">
@@ -344,7 +349,8 @@ export function Workspace({ section }: { section: string }) {
           uma sugestão de mensagem, edite e agende o retorno.
         </p>
         <div className="notice-box">
-          Na demonstração, nenhum WhatsApp é enviado. Use “Simular resposta” no
+          {app.connected ? "O envio é simulado:" : "Na demonstração,"} nenhum
+          WhatsApp é enviado. Use “Simular resposta” no
           detalhe do lead para testar o cancelamento dos follow-ups.
         </div>
         <Button
@@ -759,7 +765,7 @@ function Opportunities({
   search: string;
   setSearch: (s: string) => void;
 }) {
-  const { data } = useApp();
+  const { data, connected } = useApp();
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("open");
   const [sort, setSort] = useState("score");
@@ -785,7 +791,9 @@ function Opportunities({
         eyebrow="OPORTUNIDADES"
         title="O próximo negócio já te conhece."
         description="Priorize quem demonstrou interesse. Retome a conversa certa."
-      />
+      >
+        {connected && <NewContact />}
+      </PageHeading>
       <div className="opportunities-summary">
         <span>
           <Sparkles size={18} /> {filtered.length} oportunidades encontradas
@@ -856,6 +864,101 @@ function Opportunities({
           <span>Classificação demonstrativa · Revise antes de agir</span>
         </div>
       </section>
+    </>
+  );
+}
+/** Na demo os contatos já vêm prontos; com a API a conta começa vazia. */
+function NewContact() {
+  const app = useApp();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <>
+      {!app.data.contacts.length && app.account?.role === "owner" && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await app.loadSamples();
+              app.notify("Conversas de exemplo carregadas.");
+            } catch (e) {
+              app.notify((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Carregando…" : "Carregar exemplos"}
+        </Button>
+      )}
+      <Button onClick={() => setOpen(true)}>
+        <Plus size={17} /> Novo contato
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Novo contato">
+        <form
+          className="form-stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            try {
+              await app.addContact(name, phone, message);
+              app.notify("Contato cadastrado e conversa analisada.");
+              setOpen(false);
+              setName("");
+              setPhone("");
+              setMessage("");
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Nome
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            Telefone com DDD
+            <input
+              required
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="(41) 90000-0000"
+            />
+          </label>
+          <label>
+            O que o cliente escreveu
+            <textarea
+              required
+              rows={4}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Oi! Dá para parcelar?"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <Button disabled={busy}>
+            Cadastrar e analisar <ArrowRight size={16} />
+          </Button>
+        </form>
+      </Dialog>
     </>
   );
 }
@@ -935,7 +1038,7 @@ function LeadDialog({
               </div>
             ))}
           </div>
-          {app.demo && (
+          {app.simulated && (
             <button
               className="text-link simulate"
               onClick={() => act(() => app.receiveReply(c.id))}
@@ -948,7 +1051,7 @@ function LeadDialog({
           <div className="insight-title">
             <Sparkles size={17} />
             <strong>Análise da oportunidade</strong>
-            <span>Mock</span>
+            <span>{app.connected ? "Regras" : "Mock"}</span>
           </div>
           <div className="lead-numbers">
             <div>
@@ -963,10 +1066,18 @@ function LeadDialog({
               <strong>{money(o.estimated_value)}</strong>
             </div>
           </div>
-          <label>RESUMO</label>
-          <p>{o.summary}</p>
-          <label>INTENÇÃO DETECTADA</label>
-          <p>{o.intent}</p>
+          {o.summary && (
+            <>
+              <label>RESUMO</label>
+              <p>{o.summary}</p>
+            </>
+          )}
+          {o.intent && (
+            <>
+              <label>INTENÇÃO DETECTADA</label>
+              <p>{o.intent}</p>
+            </>
+          )}
           <label>POR QUE RETOMAR?</label>
           <p>{o.reason}</p>
           <div className="last-interaction">
@@ -977,12 +1088,7 @@ function LeadDialog({
             disabled={busy}
             onClick={() =>
               act(async () => {
-                const result = await mockIntelligence.analyze(
-                  messages,
-                  c.name,
-                  o.estimated_value,
-                );
-                setDraft(result.suggested_followup);
+                setDraft(await app.suggest(o, messages, c.name));
                 setEditing(true);
               })
             }
@@ -1017,7 +1123,7 @@ function LeadDialog({
               disabled={busy || !draft.trim()}
               onClick={() =>
                 act(async () => {
-                  if (!app.demo)
+                  if (!app.simulated)
                     throw Error(
                       "Conecte um provedor oficial de WhatsApp antes de enviar.",
                     );
@@ -1030,7 +1136,7 @@ function LeadDialog({
               }
             >
               <Send size={16} />
-              {app.demo ? "Simular envio" : "Enviar"}
+              {app.simulated ? "Simular envio" : "Enviar"}
             </Button>
           </div>
           {schedule && (
@@ -1314,7 +1420,9 @@ function Followups() {
           <p className="small-note">
             {app.demo
               ? "Demonstração: os agendamentos não disparam mensagens reais."
-              : "O envio automático depende da ativação do provedor de WhatsApp e do processador de agendamentos."}
+              : app.connected
+                ? "A API envia os agendados no horário, com o WhatsApp simulado: nada chega a números reais."
+                : "O envio automático depende da ativação do provedor de WhatsApp e do processador de agendamentos."}
           </p>
         </aside>
       </div>
@@ -1660,17 +1768,21 @@ function SettingsPage() {
               <div className="connection-card">
                 <MessageCircle size={36} />
                 <h3>
-                  {app.demo && app.data.company.whatsapp_connected
+                  {app.connected && app.data.company.whatsapp_connected
+                    ? "WhatsApp conectado em modo simulado"
+                    : app.demo && app.data.company.whatsapp_connected
                     ? "WhatsApp conectado na demonstração"
                     : "Conecte suas conversas"}
                 </h3>
                 <p>
                   {app.demo
                     ? "Explore o fluxo com conversas fictícias. Nenhuma mensagem é enviada para números reais."
-                    : "A integração com WhatsApp Business ainda precisa ser configurada."}
+                    : app.connected
+                      ? "A API registra os envios e agenda os retornos, mas nenhuma mensagem chega a números reais."
+                      : "A integração com WhatsApp Business ainda precisa ser configurada."}
                 </p>
                 <Button
-                  disabled={working || !app.demo}
+                  disabled={working || !app.simulated}
                   onClick={async () => {
                     setWorking(true);
                     try {
@@ -1683,6 +1795,8 @@ function SettingsPage() {
                           ? "Conexão demonstrativa removida."
                           : "Conexão demonstrativa ativada.",
                       );
+                    } catch (e) {
+                      app.notify((e as Error).message);
                     } finally {
                       setWorking(false);
                     }
@@ -1697,12 +1811,18 @@ function SettingsPage() {
           ) : tab === "Usuários" ? (
             <>
               <div className="user-row">
-                <Avatar name="Ana Martins" />
+                <Avatar name={app.account?.name ?? "Ana Martins"} />
                 <span>
                   <strong>{app.user ?? "Ana Martins"}</strong>
-                  <small>Responsável pelo espaço</small>
+                  <small>
+                    {app.account?.role === "member"
+                      ? "Pessoa da equipe"
+                      : "Responsável pelo espaço"}
+                  </small>
                 </span>
-                <span className="badge old_customer">Administrador</span>
+                <span className="badge old_customer">
+                  {app.account?.role === "member" ? "Equipe" : "Administrador"}
+                </span>
               </div>
               <p className="small-note">
                 O MVP mantém os usuários vinculados à empresa. Convites e
@@ -1755,6 +1875,7 @@ function Auth() {
   const app = useApp();
   const router = useRouter();
   const [signup, setSignup] = useState(false);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1803,6 +1924,19 @@ function Auth() {
             onSubmit={async (e) => {
               e.preventDefault();
               setError("");
+              if (app.connected) {
+                setBusy(true);
+                try {
+                  if (signup) await app.signUp(name, email, password);
+                  else await app.signIn(email, password);
+                  router.push(signup ? "/onboarding/" : "/");
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+                return;
+              }
               if (!supabase) {
                 setError(
                   "O acesso por e-mail estará disponível após configurar o Supabase. Explore a demonstração abaixo.",
@@ -1828,6 +1962,17 @@ function Auth() {
               }
             }}
           >
+            {app.connected && signup && (
+              <label>
+                Seu nome
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                />
+              </label>
+            )}
             <label>
               E-mail de trabalho
               <input
@@ -1881,7 +2026,7 @@ function Auth() {
             <Button
               variant="ghost"
               onClick={async () => {
-                await supabase?.auth.signOut();
+                await app.signOut();
                 router.push("/login/");
               }}
             >
@@ -1897,6 +2042,7 @@ function Onboarding() {
   const [step, setStep] = useState(1);
   const app = useApp();
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
   return (
     <div className="onboarding">
       <Link href="/" className="brand">
@@ -1929,17 +2075,27 @@ function Onboarding() {
             <MessageCircle size={48} />
             <h3>Seu WhatsApp, com um novo olhar.</h3>
             <p>
-              Experimente uma conexão simulada com 20 contatos e conversas
-              demonstrativas. A integração real será configurada posteriormente.
+              Experimente uma conexão simulada com {app.connected ? 8 : 20}{" "}
+              contatos e conversas demonstrativas. A integração real será configurada posteriormente.
             </p>
             <Button
+              disabled={busy}
               onClick={async () => {
-                if (app.demo)
-                  await app.saveCompany({ whatsapp_connected: true });
-                router.push("/");
+                setBusy(true);
+                try {
+                  if (app.connected && !app.data.contacts.length)
+                    await app.loadSamples();
+                  else if (app.simulated)
+                    await app.saveCompany({ whatsapp_connected: true });
+                  router.push("/");
+                } catch (e) {
+                  app.notify((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
-              {app.demo ? "Simular conexão e começar" : "Ir para o dashboard"}
+              {app.simulated ? "Simular conexão e começar" : "Ir para o dashboard"}
               <ArrowRight size={16} />
             </Button>
             <button className="text-link" onClick={() => router.push("/")}>
