@@ -15,6 +15,8 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Page<Message> findByCompanyIdAndContactId(UUID companyId, UUID contactId, Pageable pageable);
 
+    Page<Message> findByCompanyId(UUID companyId, Pageable pageable);
+
     Optional<Message> findByProviderId(String providerId);
 
     /** Última resposta do cliente: o worker não manda follow-up para quem respondeu depois do agendamento. */
