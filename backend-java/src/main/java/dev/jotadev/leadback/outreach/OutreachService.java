@@ -142,4 +142,11 @@ public class OutreachService {
         return PageResponse.of(messages.findByCompanyIdAndContactId(me.companyId(), contactId,
                 PageRequest.of(page, size, Sort.by("createdAt"))), MessageResponse::from);
     }
+
+    /** Todas as conversas da empresa, para o painel montar a tela sem uma chamada por contato. */
+    @Transactional(readOnly = true)
+    public PageResponse<MessageResponse> companyMessages(AuthenticatedUser me, int page, int size) {
+        return PageResponse.of(messages.findByCompanyId(me.companyId(),
+                PageRequest.of(page, size, Sort.by("createdAt", "id"))), MessageResponse::from);
+    }
 }

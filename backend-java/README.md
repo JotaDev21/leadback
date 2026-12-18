@@ -112,6 +112,10 @@ Fluxo pelo Swagger:
 4. `POST /api/contacts/{id}/analysis` mostra a oportunidade e o texto sugerido.
 5. `POST /api/contacts/{id}/messages` envia e agenda os retornos. `GET /api/followups` lista o que ficou agendado.
 
+### Com o painel
+
+Na raiz do repositório, `NEXT_PUBLIC_API_URL=http://localhost:8080` no `.env.local` faz o painel Next.js usar esta API. Os passos estão no [README da raiz](../README.md#painel-ligado-na-api-java).
+
 ### Sem Docker para a API
 
 Com JDK 21 e um Postgres rodando:
@@ -131,7 +135,7 @@ export DB_URL=jdbc:postgresql://localhost:5432/leadback DB_USER=leadback DB_PASS
 | `WHATSAPP_PROVIDER` | não (`simulated`) | `simulated` ou `none` (recusa envios) |
 | `FOLLOWUP_WORKER_ENABLED` | não (`true`) | liga o worker de envio |
 | `FOLLOWUP_WORKER_INTERVAL` | não (`PT1M`) | intervalo do worker |
-| `CORS_ALLOWED_ORIGINS` | não (`http://localhost:3000`) | origens do front |
+| `CORS_ALLOWED_ORIGINS` | não (`http://localhost:3000,http://127.0.0.1:3000`) | origens do front |
 | `SWAGGER_ENABLED` | não (`true`) | desligar a documentação em produção |
 
 Nenhum segredo tem valor padrão no código. O `.env` está no `.gitignore`.
@@ -145,7 +149,7 @@ Nenhum segredo tem valor padrão no código. O `.env` está no `.gitignore`.
 
 **Unitários** (44): os mesmos casos de [`tests/domain.test.ts`](../tests/domain.test.ts) do painel (prioridade da intenção de compra, cliente sem resposta, `maySendFollowup`) e mais as ramificações que lá não tinham teste: orçamento enviado, conversa esquecida, palavra de compra dita pela empresa não contar. Também horário comercial com fuso, transições de oportunidade, follow-up que só muda enquanto agendado, telefone e o provisionamento do cadastro.
 
-**Integração** (26, `*IT`): a aplicação sobe inteira numa porta aleatória contra Postgres 16 e os testes falam com ela por HTTP. Um relógio controlado no lugar do `Clock` deixa testar vencimento sem esperar. Cobrem:
+**Integração** (27, `*IT`): a aplicação sobe inteira numa porta aleatória contra Postgres 16 e os testes falam com ela por HTTP. Um relógio controlado no lugar do `Clock` deixa testar vencimento sem esperar. Cobrem:
 
 - cadastro com os defaults da empresa, papéis owner e member, usuário desativado;
 - uma empresa tentando ler, alterar, apagar e listar dados de outra;
@@ -175,6 +179,7 @@ Nenhum segredo tem valor padrão no código. O `.env` está no `.gitignore`.
 | GET | `/api/contacts/{id}/messages` | todos | conversa em ordem cronológica |
 | POST | `/api/contacts/{id}/messages` | todos | envia e agenda os retornos |
 | POST | `/api/contacts/{id}/messages/inbound` | todos | resposta do cliente; cancela os agendados |
+| GET | `/api/messages` | todos | mensagens de todos os contatos da empresa; é o que o painel usa |
 | POST | `/api/contacts/{id}/analysis` | todos | classifica e cria/atualiza a oportunidade |
 | GET | `/api/opportunities?status=&category=` | todos | lista por nota, maior primeiro |
 | PATCH | `/api/opportunities/{id}/status` | todos | `recovered`, `ignored` ou reabre |

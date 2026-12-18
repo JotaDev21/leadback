@@ -44,8 +44,8 @@ leadback:
       expiration: ${JWT_EXPIRATION_MINUTES:60}m
       issuer: leadback-api
   cors:
-    # Origens do front (separadas por vírgula). O painel Next.js roda em localhost:3000 no dev.
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    # Origens do front (separadas por vírgula). O painel Next.js roda na porta 3000 no dev.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   whatsapp:
     # simulated: envio simulado, nada sai para a rede. none: recusa envios.
     provider: ${WHATSAPP_PROVIDER:simulated}

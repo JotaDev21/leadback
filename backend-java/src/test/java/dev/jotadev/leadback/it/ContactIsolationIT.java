@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.jotadev.leadback.support.IntegrationTest;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,24 @@ class ContactIsolationIT extends IntegrationTest {
         assertThat(get(b, "/api/contacts").getBody().get("total_elements").asLong()).isZero();
         assertThat(get(b, "/api/opportunities").getBody().get("total_elements").asLong()).isZero();
         assertThat(get(a, "/api/contacts/" + contact).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void mensagensDaEmpresaJuntamOsContatosSemVazarParaOutra() {
+        Session a = register("Empresa A");
+        Session b = register("Empresa B");
+        UUID mariana = createContact(a, "Mariana");
+        UUID joao = createContact(a, "João");
+        inbound(a, mariana, "Primeira");
+        clock.advance(Duration.ofMinutes(1));
+        inbound(a, joao, "Segunda");
+
+        JsonNode page = get(a, "/api/messages?size=1&page=1").getBody();
+        assertThat(page.get("total_elements").asLong()).isEqualTo(2);
+        assertThat(page.at("/content/0/body").asText()).isEqualTo("Segunda");
+        assertThat(page.at("/content/0/contact_id").asText()).isEqualTo(joao.toString());
+        assertThat(get(b, "/api/messages").getBody().get("total_elements").asLong()).isZero();
+        assertThat(get(null, "/api/messages").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
